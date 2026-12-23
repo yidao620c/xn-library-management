@@ -1,0 +1,22 @@
+# 本地开发（wrangler dev）专用环境变量 —— 对应 Worker 的环境绑定。
+# 复制为 worker/.dev.vars 后按需修改；.dev.vars 已被 .gitignore 忽略，不要提交。
+# 线上环境的 JWT_SECRET 请用 `wrangler secret put JWT_SECRET` 设置（scripts/setup.sh 会自动生成）。
+
+# 必填：JWT 签名密钥（任意足够长的随机字符串）
+JWT_SECRET=local-dev-secret-please-change-me
+
+# 以下均为可选：未设置时使用 wrangler.jsonc 中 vars 的值（config.ts 亦有默认值）
+# ACCESS_TOKEN_EXPIRE_MINUTES=30
+# REFRESH_TOKEN_EXPIRE_DAYS=7
+# LOAN_DAYS=14
+# RENEWAL_DAYS=14
+# MAX_RENEWALS=1
+# HOLD_DAYS=3
+# FINE_CENTS_PER_DAY=10
+# MAX_ACTIVE_BORROWS_USER=5
+# MAX_ACTIVE_BORROWS_VIP=10
+# MAX_ACTIVE_BORROWS_ADMIN=20
+# MAX_AVATAR_BYTES=102400
+# MAX_COVER_BYTES=2097152
+# STATS_TZ_OFFSET_MINUTES=480
+# PASSWORD_ITERATIONS=100000

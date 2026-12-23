@@ -1,6 +1,8 @@
 ## 图书管理系统
 
-本项目为一个在线图书管理系统，采用前后端分离架构。当前实现 Web 应用，后端以 REST API + JWT 提供服务，为后续移动 App、H5 和微信小程序复用预留接口。
+本项目为一个在线图书管理系统，采用前后端分离架构，**整体运行在 Cloudflare 边缘云上**：后端为 Cloudflare Workers（Hono + Drizzle ORM）提供 REST API + JWT 服务，数据库使用 D1，封面/头像存放在 R2，前端 Vue 3 构建产物由同一个 Worker 静态托管——无需服务器、无需容器，一条命令即可全球部署。后端接口同时为后续移动 App、H5 和微信小程序复用预留。
+
+> 当前为 `cloudflare` 分支（Cloudflare 全栈重构版）。架构说明见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)，部署手册见 [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md)。
 
 ## 主要功能
 
@@ -11,22 +13,22 @@
 
 2. **读者与权限管理**
 
-- 提供用户注册、登录和权限管理功能。支持基于JWT（JSON Web Token）的认证机制。
+- 提供用户注册、登录和权限管理功能。支持基于 JWT（JSON Web Token）的认证机制。
 - 角色提供管理员、普通读者、高额度读者。管理员可进行馆藏、流通、预约、荐购、读者等操作。
 
 3. **会话管理**
 
-- 支持自动刷新AccessToken，当发现AccessToken超时的时候，自动使用RefreshToken来换新的Token。
+- 支持自动刷新 AccessToken：AccessToken 过期时自动使用 RefreshToken 换取新 Token（并发请求共享同一次刷新）。
 
 4. **流通管理**
 
 - 支持借阅、管理员柜台归还、续借、催还、借阅上限、同书未还去重。
-- 支持预约排队、到书保留、保留期过期、预约取消。
+- 支持预约排队、到书保留、保留期过期（Cron 每 10 分钟 + 接口顺带处理）、预约取消。
 - 逾期自动标记，归还时生成违约金，管理员可收缴或减免。
 
 5. **OPAC 搜索与发现**
 
-- 提供图书标题、作者、ISBN号等字段的搜索功能。
+- 提供图书标题、作者、ISBN 号等字段的搜索功能。
 - 支持按分类、标签、在馆状态筛选；详情页展示馆藏位置与预约队列。
 
 6. **采访与荐购**
@@ -36,20 +38,18 @@
 
 7. **图书评分与评论**
 
-- 支持用户在图书详情页面对每一本图书进行评分和评论。满分5分，使用五角星标识评分。
-- 评分为可选，如果不选则默认为0分，评论是必填的并且字数必须大于5个字。支持多次给同一个图书评分和评论。最终评分为平均值
-- 在图书搜索的结果列表页面，每本图书卡片中也需要显示评分，仍然使用五角星显示。
+- 支持用户在图书详情页面对每一本图书进行评分和评论。满分 5 分，使用五角星标识评分；评分为可选（默认 0 分），评论必填且字数必须大于 5 个字。支持多次评分评论，最终评分为平均值。
+- 在图书搜索结果列表中，每本图书卡片显示评分（五角星）。
 
 8. **消息中心**
 
-- 管理员能发布系统全局消息
-- 用户在消息中心能看到公告以及预约到书、催还、违约金、荐购处理等个人消息，并区分未读和已读
+- 管理员能发布系统全局消息。
+- 用户在消息中心能看到公告以及预约到书、催还、违约金、荐购处理等个人消息，并区分未读和已读。
 
 9. **个人中心**
 
-- 支持用户在个人中心查看和修改基本信息。
-- 个人信息包括用户名、昵称、邮件、手机号、头像。可以编辑昵称、邮件、手机号、头像。用户名不可修改。
-- 头像支持上传webp、png、jpeg格式图片，大小100K以内。
+- 支持用户查看和修改基本信息：用户名（不可修改）、昵称、邮件、手机号、头像。
+- 头像支持上传 webp、png、jpeg 格式图片，大小 100K 以内；图书封面 2M 以内。文件保存在 R2。
 
 10. **报表统计**
 
@@ -60,38 +60,67 @@
 
 ## 技术架构
 
-采用前后端分类技术架构，前端采用Vue3全家桶技术栈，后端采用Python WEB技术栈实现。
+```
+浏览器 ──▶ Worker xn-library (Hono)  ──▶ D1 (SQLite) / R2 (封面、头像)
+              ├─ /api/*       REST API（JWT 双 Token）
+              ├─ /uploads/*   读取 R2 文件
+              └─ 其它路径     Workers Static Assets 托管 frontend/dist（SPA 回退）
+           Cron Trigger */10 * * * *   清理过期预约保留期
+```
 
-### 前端技术栈
+### 前端
 
-- Vue 3.4（Compsition API）
-- Vite 5.x（构建工具）
-- Pinia 2.x（状态管理）
-- Vue Router 4.x（路由）
-- Axios（HTTP客户端）
-- Element Plus 2.x（UI组件库）
-- TypeScript 5.x（前端编程语言）
-- Echarts 6.x（页面统计图表）
+- Vue 3.4（Composition API）、Vite 5、Pinia 2、Vue Router 4、Axios、Element Plus 2、TypeScript 5、ECharts 6
+- 构建产物 `frontend/dist/` 由 Worker 直接托管，不需要 Nginx 或对象存储
 
-### 后端技术栈
+### 后端（`worker/`）
 
-- FastAPI 0.109+（WEB框架）
-- Uvicorn（ASGI服务器）
-- Pydantic 2.x（数据校验）
-- python-jose（JWT认证）
-- passlib（密码加密）
+- Cloudflare Workers + **Hono 5**（Web 框架）+ **Zod 4**（参数校验）
+- **Drizzle ORM** + **D1**（SQLite，迁移脚本 `worker/migrations/`）
+- **R2** 对象存储（上传文件）+ **Cron Triggers**（定时任务）
+- Web Crypto 实现 JWT（HS256）与 PBKDF2 密码哈希，零原生依赖
+- 接口响应格式（含错误 `{ detail }`）与原 FastAPI 版本保持一致，前端无需修改
 
-后端Python依赖和环境、以及项目管理请使用uv统一管理。
+## 快速开始
 
-### 中间件
+环境要求：Node.js ≥ 20、npm；部署到线上需要 Cloudflare 账号（免费套餐即可）。
 
-- SQLite（数据库）
+```bash
+git checkout cloudflare
+npm install
 
-## 本地开发测试
+# 本地开发（首次自动执行数据库迁移并导入演示数据）
+npm run dev          # Worker: http://127.0.0.1:8787   Vite 热更新: http://localhost:5173
 
-- 提供本地测试环境，前端默认运行在`http://localhost:5173/`，并提供管理员和读者的账号用于测试。
-- 管理员：`admin / admin123`；普通读者：`user / user123`；高额度读者：`vip / vip123`
-- 包含详细的启动文档（`backend/README.md`和`frontend/README.md`），方便开发者快速启动和部署项目。
+# 部署到 Cloudflare
+npm run setup        # ① 创建 D1 / R2，写入 database_id，生成 JWT_SECRET（仅需一次）
+npm run deploy       # ② 构建前端 → 远程迁移 → 发布 Worker
+npm run seed -- --remote   # ③ 可选：导入演示数据
+```
+
+测试账号：管理员 `admin / admin123`；普通读者 `user / user123`；高额度读者 `vip / vip123`。
+
+### 常用命令
+
+| 命令 | 说明 |
+| --- | --- |
+| `npm run dev` | 本地开发：迁移 + 演示数据 + 同时启动 Worker 与 Vite（`-- worker` / `-- web` / `-- --reset`） |
+| `npm run build` | 构建前端到 `frontend/dist/` |
+| `npm run typecheck` | Worker TypeScript 类型检查 |
+| `npm run smoke` | 接口冒烟测试（约 150 项断言，可传入线上地址） |
+| `npm run seed` | 迁移 + 导入演示数据（`--local` / `--remote` / `--reset`） |
+| `npm run deploy` | 部署到 Cloudflare（`--seed` 导入演示数据，`--no-smoke` 跳过线上冒烟） |
+| `npm run logs` | `wrangler tail` 查看线上实时日志 |
+| `npm run db:generate` | 修改表结构后生成 D1 迁移脚本 |
+
+### 环境配置
+
+- 运行参数（借期、借阅上限、上传大小等）：`worker/wrangler.jsonc` → `vars`
+- 本地密钥：`worker/.dev.vars`（模板 `.dev.vars.example`）
+- 线上密钥：`wrangler secret put JWT_SECRET`（`npm run setup` 自动生成）
+- Cloudflare 凭据：`wrangler login` 交互登录，或 `worker/.env`（模板 `.env.example`）
+
+详见 [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md)。
 
 ## 前端UI规范
 
@@ -102,7 +131,4 @@
 
 ![](images/homepage01.png)
 
-
-
 ![](images/Admin01.png)
-

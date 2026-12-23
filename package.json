@@ -1,0 +1,32 @@
+{
+  "name": "xn-library-management",
+  "private": true,
+  "version": "2.0.0",
+  "description": "图书管理系统：Cloudflare Workers + D1 + R2 + Hono + Drizzle ORM 全栈（前端 Vue 3 + Element Plus，由 Worker 静态托管）",
+  "workspaces": [
+    "worker",
+    "frontend"
+  ],
+  "scripts": {
+    "setup": "bash scripts/setup.sh",
+    "dev": "bash scripts/dev.sh",
+    "dev:worker": "npm run dev -w xn-library-worker",
+    "dev:web": "npm run dev -w library-frontend",
+    "build": "npm run build -w library-frontend",
+    "deploy": "bash scripts/deploy.sh",
+    "seed": "bash scripts/seed.sh",
+    "seed:generate": "npm run seed:generate -w xn-library-worker",
+    "smoke": "bash scripts/smoke.sh",
+    "typecheck": "npm run typecheck -w xn-library-worker",
+    "db:generate": "npm run db:generate -w xn-library-worker",
+    "db:migrate:local": "npm run db:migrate:local -w xn-library-worker",
+    "db:migrate:remote": "npm run db:migrate:remote -w xn-library-worker",
+    "logs": "npm exec -w xn-library-worker -- wrangler tail"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -155,10 +155,10 @@
 
 ## 7. 非功能需求
 
-- 本地开发使用 FastAPI + SQLAlchemy + SQLite、Vue 3 + Vite + TypeScript + Element Plus，依赖由 `uv` 和 `npm` 管理。
+- 运行于 Cloudflare Workers（Hono + Drizzle ORM + D1 数据库 + R2 对象存储），前端 Vue 3 + Vite + TypeScript + Element Plus 由 Worker 静态托管，依赖由 `npm` 管理。
 - UI 遵守 `DESIGN.md` 与 `frontend/src/styles/main.css` 的设计令牌，不新增规范外颜色和字体。
 - 信任边界上必须校验登录、角色、账号状态、唯一性、馆藏数量和状态机；避免并行请求造成超借。
-- 数据库结构变更必须兼容已有 SQLite 数据，首次升级自动补齐新增列和表。
+- 数据库结构变更通过 D1 迁移脚本（`worker/migrations/`）管理，必须兼容已有 SQLite 数据。
 
 ## 8. 验收标准
 
